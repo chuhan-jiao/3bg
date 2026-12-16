@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Much Do Human Body Priors Inform 3D Gaze?</title>
+<meta name="description" content="3D Body Gaze (3BG) turns a frozen 3D human mesh recovery model into a 3D gaze estimator, recovering the 3D body mesh and 3D gaze from a single person crop.">
+<style>
+  :root { --blue:#004191; --blue-2:#657C9D; --blue-light:#C1CAD8; --soft:#F1F0EC; --text:#333; --ink:#505a60; --line:#e6e8ec;
+          --radius:12px; --shadow:0 1px 2px rgba(16,39,71,.06),0 1px 3px rgba(16,39,71,.05); --max:1170px; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:52px; }
+  body { margin:0; background:var(--soft); color:var(--text); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:16px; line-height:1.6; }
+  a { color:var(--blue); }
+  header { background:var(--blue); color:#fff; padding:52px 20px 40px; text-align:center; }
+  header h1 { margin:0 auto; max-width:900px; font-size:38px; line-height:1.2; font-weight:700; }
+  header .authors { margin-top:22px; font-size:19px; }
+  header .au { display:inline-block; margin:0 12px; }
+  header .au a { color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.45); }
+  header .au a:hover { border-bottom-color:#fff; }
+  header .affil { margin-top:8px; color:var(--blue-light); font-size:15px; }
+  header .affil span { margin:0 10px; }
+  .btns { margin-top:24px; display:flex; flex-wrap:wrap; gap:12px; justify-content:center; }
+  .btn { display:inline-block; padding:8px 26px; border-radius:999px; background:#fff; color:var(--blue); font-weight:700; text-decoration:none; font-size:15px; border:2px solid #fff; }
+  .btn[aria-disabled="true"] { background:transparent; color:var(--blue-light); border-color:rgba(193,202,216,.55); cursor:not-allowed; position:relative; }
+  .btn[aria-disabled="true"]:hover::after, .btn[aria-disabled="true"]:focus::after { content:attr(data-tip); position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%);
+        background:#111; color:#fff; font-weight:400; font-size:12.5px; padding:3px 10px; border-radius:6px; white-space:nowrap; z-index:20; }
+  nav { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); }
+  nav ul { list-style:none; margin:0 auto; padding:0 12px; max-width:var(--max); display:flex; flex-wrap:wrap; justify-content:center; }
+  nav a { display:block; padding:12px 12px; color:var(--ink); text-decoration:none; font-size:14px; font-weight:600; }
+  nav a:hover { color:var(--blue); }
+  main { max-width:var(--max); margin:0 auto; padding:28px 16px 40px; }
+  section { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:28px 32px; margin-bottom:28px; }
+  h2 { margin:0 0 8px; color:var(--blue); font-size:26px; }
+  h3 { color:var(--blue); font-size:18px; margin:22px 0 6px; }
+  .lead { color:var(--ink); max-width:980px; }
+  .tldr { background:var(--soft); border-left:4px solid var(--blue); border-radius:0 var(--radius) var(--radius) 0; padding:14px 20px; font-size:18px; margin:0 0 20px; }
+  .tldr b { color:var(--blue); }
+  video, img.fig { display:block; width:100%; height:auto; border-radius:8px; background:#fff; }
+  .caption { color:var(--ink); font-size:14px; margin-top:10px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 14px; }
+  .tabs button { border:1px solid var(--blue-light); background:#fff; color:var(--blue-2); border-radius:999px; padding:6px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .tabs button.active, .tabs button:hover { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .panel { display:none; } .panel.active { display:block; }
+  .modules { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:16px 0 4px; }
+  .mod { background:var(--soft); border-radius:10px; padding:14px 16px; font-size:15px; }
+  .mod b { color:var(--blue); display:block; margin-bottom:4px; }
+  .tablewrap { overflow-x:auto; margin-top:12px; }
+  table.quant { border-collapse:collapse; width:100%; font-size:13.5px; white-space:nowrap; }
+  table.quant th, table.quant td { padding:5px 7px; text-align:center; }
+  table.quant .l { text-align:left; }
+  table.quant th { color:var(--blue); border-bottom:1px solid var(--blue-light); }
+  table.quant thead { border-top:2px solid var(--blue); border-bottom:2px solid var(--blue); }
+  table.quant tbody { border-bottom:1px solid var(--line); }
+  table.quant tbody.ours { background:#eef2f8; border-bottom:2px solid var(--blue); }
+  table.quant td[rowspan] { vertical-align:middle; }
+  .bib { background:var(--soft); border-radius:10px; padding:14px 18px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; white-space:pre-wrap; overflow-x:auto; }
+  footer { text-align:center; color:var(--ink); font-size:13px; padding:6px 16px 40px; }
+  @media (max-width:480px) { nav ul { flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; -webkit-overflow-scrolling:touch; } nav a { white-space:nowrap; padding:10px 10px; } }
+  @media (max-width:800px) { .modules { grid-template-columns:1fr; } header h1 { font-size:28px; } section { padding:20px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>How Much Do Human Body Priors Inform 3D Gaze?</h1>
+  <div class="authors"><span class="au"><a href="https://chuhan-jiao.github.io/" target="_blank" rel="noopener">Chuhan Jiao</a></span><span class="au"><a href="https://scholar.google.com/citations?user=AuZH5MMAAAAJ&amp;hl=zh-TW" target="_blank" rel="noopener">Xiaofu Jin</a></span><span class="au"><a href="https://marcwong.github.io/" target="_blank" rel="noopener">Yao Wang</a></span><span class="au"><a href="https://www.collaborative-ai.org/people/bulling/" target="_blank" rel="noopener">Andreas Bulling</a></span></div>
+  <div class="affil"><span>University of Stuttgart</span></div>
+  <div class="btns">
+    <a class="btn" href="#" aria-disabled="true" tabindex="0" role="link" data-tip="coming soon" title="coming soon">arXiv</a>
+    <a class="btn" href="#" aria-disabled="true" tabindex="0" role="link" data-tip="coming soon" title="coming soon">Code</a>
+  </div>
+</header>
+<nav><ul>
+  <li><a href="#overview">Overview</a></li>
+  <li><a href="#method">Method</a></li>
+  <li><a href="#qualitative">Qualitative</a></li>
+  <li><a href="#video">Video</a></li>
+  <li><a href="#results">Results</a></li>
+  <li><a href="#citation">BibTeX</a></li>
+</ul></nav>
+
+<main>
+<section id="overview">
+  <div class="tldr"><b>TL;DR:</b> <b>3D Body Gaze (3BG)</b> turns a frozen 3D human mesh recovery (HMR) model into a 3D gaze estimator. From a single person crop, it recovers the 3D body mesh and 3D gaze together, even when the face is not visible.</div>
+  <img class="fig" src="assets/img/teaser.jpg" width="2600" height="886" alt="Prior methods estimate gaze from face crops, depth or several input modalities; 3BG uses a 3D body prior">
+  <p class="caption">When a person faces away from the camera, methods that rely on the eyes or face lose their main cue, and depth-based or multi-modal methods need depth maps, scene context or several crops. 3BG instead uses what an HMR model already knows about the 3D body, and needs only the person crop.</p>
+</section>
+
+<section id="method">
+  <h2>Method</h2>
+  <p class="lead">3BG adds a lightweight gaze decoder (2.99M parameters) to a frozen HMR model. We use the same decoder with SAM 3D Body and CameraHMR.</p>
+  <img class="fig" src="assets/img/method.png" width="2600" height="678" alt="Overview of 3BG: a frozen HMR model feeds a body stream and a visual stream, whose predictions are fused into one gaze direction">
+  <div class="modules">
+    <div class="mod"><b>1. Body stream</b>Reads only the reconstructed 3D joints, without any pixels. It provides a prior for gaze even when the face is hidden.</div>
+    <div class="mod"><b>2. Visual stream</b>Reuses the HMR model's image features around the eyes and wrists and across the whole crop. It adds appearance cues, especially when the face is visible.</div>
+    <div class="mod"><b>3. Fusion</b>Each stream predicts a gaze direction and a confidence in the 3D head frame. The two directions are weighted by confidence, combined, and rotated into the camera frame.</div>
+  </div>
+</section>
+
+<section id="qualitative">
+  <h2>Qualitative results</h2>
+  <img class="fig" src="assets/img/qualitative.jpg" width="2600" height="1184" alt="Four successful and two failed 3BG predictions on GFIE, CAD-120 and GAFA">
+  <p class="caption">3BG with SAM 3D Body on GFIE, CAD-120 and GAFA; the number in each image is the angular error. <b>Success:</b> 3BG recovers gaze from the front, from behind, and when the head is cut off by the image border. <b>Failure:</b> a quick eye movement that the head and body do not follow, and an extreme overhead view in which the HMR model reconstructs the body facing the wrong way.</p>
+</section>
+
+<section id="video">
+  <h2>Qualitative video</h2>
+  <p class="lead">Left: input. Right: the reconstructed 3D body mesh with <b style="color:#1D4ED8">ground-truth</b> and <b style="color:#E11D2E">predicted</b> gaze.</p>
+  <div class="tabs" data-group="video"><button class="active" data-target="v0">GFIE</button><button data-target="v1">CAD-120 (zero-shot)</button><button data-target="v2">GAFA</button></div>
+  <div class="panel active" id="v0"><video data-src="assets/videos/gfie.mp4" poster="assets/img/gfie_poster.jpg" muted loop playsinline controls preload="none" aria-label="Qualitative video on GFIE"></video></div>
+  <div class="panel" id="v1"><video data-src="assets/videos/cad120.mp4" poster="assets/img/cad120_poster.jpg" muted loop playsinline controls preload="none" aria-label="Qualitative video on CAD-120 (zero-shot)"></video></div>
+  <div class="panel" id="v2"><video data-src="assets/videos/gafa.mp4" poster="assets/img/gafa_poster.jpg" muted loop playsinline controls preload="none" aria-label="Qualitative video on GAFA"></video></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p class="lead">3BG with SAM 3D Body outperforms every compared baseline on GFIE, CAD-120 and GAFA overall, using a single person crop and no extra gaze data.</p>
+  <h3>Table 1. GFIE and zero-shot CAD-120</h3>
+  <div class="tablewrap"><table class="quant">
+<thead>
+<tr><th class="l"><b>Method</b></th><th><b>Scene</b></th><th><b>Depth</b></th><th><b>2D Gaze</b></th><th><b>Crop<sub>H</sub></b></th><th><b>Crop<sub>B</sub></b></th><th><b>GFIE &darr;</b></th><th><b>CAD-120 &darr;</b></th></tr>
+</thead>
+<tbody>
+<tr><td class="l">Random</td><td></td><td></td><td></td><td></td><td></td><td>84.4</td><td>70.3</td></tr>
+<tr><td class="l">Centre</td><td></td><td></td><td></td><td></td><td></td><td>87.2</td><td>75.9</td></tr>
+</tbody>
+<tbody>
+<tr><td class="l">GazeFollow</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td>&#10003;</td><td></td><td>41.5</td><td>44.1</td></tr>
+<tr><td class="l">Lian et al.</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td>&#10003;</td><td></td><td>26.7</td><td>34.8</td></tr>
+<tr><td class="l">Rt-Gene</td><td></td><td></td><td></td><td>&#10003;</td><td></td><td>21.0</td><td>26.5</td></tr>
+<tr><td class="l">Gaze360</td><td></td><td></td><td></td><td>&#10003;</td><td></td><td>19.8</td><td>20.6</td></tr>
+<tr><td class="l">Chong et al.</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td>&#10003;</td><td></td><td>20.8</td><td>31.9</td></tr>
+<tr><td class="l">GFIE</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td>&#10003;</td><td></td><td>17.7</td><td>19.8</td></tr>
+<tr><td class="l">GFIE + 3D</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td>&#10003;</td><td></td><td>16.4</td><td>17.8</td></tr>
+<tr><td class="l">Toaiari et al.</td><td>&#10003;</td><td>gt</td><td>&#10003;</td><td></td><td>&#10003;</td><td>15.9</td><td>&ndash;</td></tr>
+<tr><td class="l">GaT</td><td></td><td></td><td></td><td>&#10003;</td><td></td><td>15.7</td><td>&ndash;</td></tr>
+<tr><td class="l">GazeD</td><td>&#10003;</td><td></td><td></td><td></td><td>&#10003;</td><td>13.6</td><td>&ndash;</td></tr>
+<tr><td class="l">GA3CE</td><td>&#10003;</td><td>pred</td><td></td><td>&#10003;</td><td>&#10003;</td><td>12.3</td><td>24.5</td></tr>
+<tr><td class="l">Pose2Gaze</td><td></td><td></td><td></td><td></td><td>&#10003;</td><td><u>11.7</u></td><td>19.3</td></tr>
+<tr><td class="l"><i>ST-WSGE (GaT)<sup>&Dagger;</sup></i></td><td></td><td></td><td></td><td>&#10003;</td><td></td><td><i>13.0</i></td><td><i>&ndash;</i></td></tr>
+<tr><td class="l"><i>FlexGaze-B<sup>*</sup></i></td><td></td><td></td><td></td><td>&#10003;</td><td></td><td><i>12.1</i></td><td><i>17.6</i></td></tr>
+</tbody>
+<tbody class="ours">
+<tr><td class="l"><b>3BG (CameraHMR)</b></td><td></td><td></td><td></td><td></td><td>&#10003;</td><td>12.2</td><td><b>15.5</b></td></tr>
+<tr><td class="l"><b>3BG (SAM 3D Body)</b></td><td></td><td></td><td></td><td></td><td>&#10003;</td><td><b>11.4</b></td><td><u>16.6</u></td></tr>
+</tbody>
+</table></div>
+  <p class="caption">3D mean angular error in degrees; lower is better. CAD-120 is evaluated with models trained on GFIE. Bold: best; underlined: second best, among methods trained only on GFIE. gt: ground-truth depth; pred: predicted depth; Crop<sub>H</sub>: head crop; Crop<sub>B</sub>: body crop; &ndash;: not reported and no GFIE-trained checkpoint available. Methods in italics use extra gaze data: <sup>&Dagger;</sup>2D GazeFollow weak supervision; <sup>*</sup>3.24M pseudo-labelled web heads plus eight gaze datasets including GFIE.</p>
+  <h3>Table 2. GAFA</h3>
+  <div class="tablewrap"><table class="quant">
+<thead>
+<tr><th class="l"><b>Method</b></th><th><b>Office</b></th><th><b>Living Room</b></th><th><b>Kitchen</b></th><th><b>Library</b></th><th><b>Courtyard</b></th><th><b>All</b></th></tr>
+</thead>
+<tbody>
+<tr><td class="l">Fixed bias</td><td>88.0/76.0</td><td>85.5/76.7</td><td>86.0/82.4</td><td>89.0/85.1</td><td>89.7/88.7</td><td>88.1/79.7</td></tr>
+<tr><td class="l">Frontal gaze</td><td>22.6/21.9</td><td>36.6/35.4</td><td>17.9/19.6</td><td>27.1/25.8</td><td>30.5/33.8</td><td>28.8/28.8</td></tr>
+</tbody>
+<tbody>
+<tr><td class="l">Dias et al.</td><td>&ndash;/27.2</td><td>&ndash;/25.2</td><td>&ndash;/19.8</td><td>&ndash;/24.9</td><td>&ndash;/36.1</td><td>&ndash;/27.1</td></tr>
+<tr><td class="l">XGaze</td><td>24.2/23.0</td><td>42.0/40.9</td><td>23.3/22.9</td><td>24.6/22.3</td><td>30.2/31.9</td><td>29.2/28.4</td></tr>
+<tr><td class="l">Gaze360</td><td>24.0/19.2</td><td>41.1/31.3</td><td>32.4/21.2</td><td>27.5/20.7</td><td>28.2/28.3</td><td>30.4/24.5</td></tr>
+<tr><td class="l">GAFA<sub>temporal</sub></td><td><u>14.4</u>/<u>14.3</u></td><td>25.1/22.6</td><td>20.4/19.6</td><td>19.8/18.4</td><td>25.4/<u>26.9</u></td><td>21.7/20.9</td></tr>
+<tr><td class="l">GAFA</td><td>16.1/15.8</td><td>26.0/23.2</td><td>21.1/20.5</td><td>20.9/19.5</td><td>27.2/28.5</td><td>22.9/22.1</td></tr>
+<tr><td class="l">GAFA + 3D</td><td>20.5/20.3</td><td>20.6/<b>19.3</b></td><td><b>16.3</b>/16.3</td><td>28.5/29.2</td><td>24.4/<b>23.5</b></td><td>22.8/22.4</td></tr>
+<tr><td class="l">GazeD</td><td>15.8/16.3</td><td>19.3/<u>20.6</u></td><td>18.2/19.5</td><td>17.6/16.9</td><td>25.3/29.1</td><td>19.5/20.5</td></tr>
+<tr><td class="l">GA3CE</td><td><b>13.5</b>/<b>13.1</b></td><td>21.9/23.9</td><td><u>16.9</u>/16.9</td><td><u>17.3</u>/16.3</td><td>26.2/28.6</td><td>19.9/20.6</td></tr>
+<tr><td class="l">Pose2Gaze</td><td>18.3/18.4</td><td>21.0/22.3</td><td>20.0/17.0</td><td>18.7/17.6</td><td>27.7/29.6</td><td>21.2/21.3</td></tr>
+<tr><td class="l">Pose2Gaze<sub>temporal</sub></td><td>15.4/15.3</td><td>20.6/22.4</td><td>18.6/<b>14.7</b></td><td>18.7/17.0</td><td>26.0/<u>26.9</u></td><td>20.4/20.0</td></tr>
+</tbody>
+<tbody class="ours">
+<tr><td class="l"><b>3BG (CameraHMR)</b></td><td>15.1/15.0</td><td><u>19.2</u>/22.6</td><td>19.0/16.7</td><td>17.6/<u>15.8</u></td><td><b>24.0</b>/27.7</td><td><u>19.3</u>/<u>19.8</u></td></tr>
+<tr><td class="l"><b>3BG (SAM 3D Body)</b></td><td>14.9/14.7</td><td><b>18.7</b>/22.1</td><td>18.2/<u>16.2</u></td><td><b>16.3</b>/<b>14.3</b></td><td><b>24.0</b>/28.3</td><td><b>18.5</b>/<b>19.2</b></td></tr>
+</tbody>
+</table></div>
+  <p class="caption">3D / 2D mean angular error in degrees on the official test set; lower is better. Bold: best; underlined: second best.</p>
+</section>
+
+<section id="citation">
+  <h2>BibTeX</h2>
+  <div class="bib">@article{jiao2026bodygaze,
+  title   = {How Much Do Human Body Priors Inform 3D Gaze?},
+  author  = {Jiao, Chuhan and Jin, Xiaofu and Wang, Yao and Bulling, Andreas},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</div>
+</section>
+</main>
+
+<script>
+(function () {
+  function load(v) { if (!v.getAttribute('src') && v.dataset.src) { v.setAttribute('src', v.dataset.src); } }
+  function play(v) { load(v); var p = v.play(); if (p && p.catch) { p.catch(function () {}); } }
+  function visible(v) {
+    for (var p = v.closest('.panel'); p; p = p.parentElement ? p.parentElement.closest('.panel') : null) {
+      if (!p.classList.contains('active')) { return false; }
+    }
+    return true;
+  }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { var v = e.target; if (e.isIntersecting && visible(v)) { play(v); } else { v.pause(); } });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('video').forEach(function (v) { io.observe(v); });
+  document.querySelectorAll('.tabs').forEach(function (tabs) {
+    tabs.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) { return; }
+      tabs.querySelectorAll('button').forEach(function (x) {
+        x.classList.remove('active');
+        var p = document.getElementById(x.dataset.target);
+        p.classList.remove('active'); p.querySelectorAll('video').forEach(function (v) { v.pause(); });
+      });
+      b.classList.add('active');
+      var p = document.getElementById(b.dataset.target);
+      p.classList.add('active'); p.querySelectorAll('video').forEach(function (v) { if (visible(v)) { v.currentTime = 0; play(v); } });
+    });
+  });
+  document.querySelectorAll('.btn[aria-disabled="true"]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); });
+  });
+})();
+</script>
+</body>
+</html>
